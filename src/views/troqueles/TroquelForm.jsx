@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { X, Loader2, Save, ChevronDown, ImagePlus } from "lucide-react";
 import TroquelImages from "./TroquelImages";
+import { formatTroquelCode } from "@/lib/troquel";
 import { format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -39,11 +40,24 @@ const sizeBadgeClass = {
   EXTERNAL: "bg-purple-100 text-purple-800",
 };
 
-const troquelCodePattern = /^(?=.*[A-Za-z0-9])[A-Za-z0-9_]+$/;
-const troquelCodeInputPattern = "[A-Za-z0-9_]*";
+// El código del troquel es SOLO numérico. El prefijo de tamaño (S/M/L/XL/E) y el
+// sufijo (A/B/C/D) NO se escriben aquí: se eligen en sus selects y se arman al
+// mostrar. Así se evita el error de teclear "S900" en vez de "900".
+const sanitizeTroquelNumber = (value = "") => String(value).replace(/\D/g, "");
 
-const sanitizeTroquelCodeInput = (value = "") =>
-  String(value).replace(/[^a-zA-Z0-9_]/g, "");
+// Sufijo opcional para distinguir dos troqueles de un mismo producto (M93A/M93B).
+const SUFFIX_OPTIONS = ["A", "B", "C", "D"];
+const SUFFIX_NONE = "NONE"; // centinela para "Ninguno" (Radix no acepta value="")
+
+// Fecha corta para el usuario: "05 Dic de 2026" (solo display; se guarda en ISO).
+const formatShortDate = (date) => {
+  if (!date) return "";
+  const day = format(date, "dd", { locale: es });
+  const month = format(date, "MMM", { locale: es }).replace(".", "");
+  const capMonth = month.charAt(0).toUpperCase() + month.slice(1);
+  const year = format(date, "yyyy", { locale: es });
+  return `${day} ${capMonth} de ${year}`;
+};
 
 export default function TroquelFormModal({
   isOpen,
@@ -60,6 +74,7 @@ export default function TroquelFormModal({
   const [serviceLines, setServiceLines] = useState([]);
   const [form, setForm] = useState({
     code: "",
+    suffix: "", // "" = Ninguno
     description: "",
     elaboration_date: new Date(),
     size: "SMALL",
@@ -84,6 +99,7 @@ export default function TroquelFormModal({
   const resetForm = () => {
     setForm({
       code: "",
+      suffix: "",
       description: "",
       elaboration_date: new Date(),
       size: "SMALL",
@@ -101,7 +117,10 @@ export default function TroquelFormModal({
       const t = res.data;
 
       setForm({
-        code: t.code || "",
+        // Saneo a solo números: si una fila vieja tiene algo como "S900",
+        // queda "900" y se corrige al guardar.
+        code: sanitizeTroquelNumber(t.code || ""),
+        suffix: t.suffix || "",
         description: t.description || "",
         elaboration_date: new Date(t.elaboration_date),
         size: t.size || "SMALL",
@@ -121,9 +140,8 @@ export default function TroquelFormModal({
     const normalizedCode = form.code.trim();
 
     if (!normalizedCode) newErrors.code = "El código es requerido";
-    else if (!troquelCodePattern.test(normalizedCode)) {
-      newErrors.code =
-        "El código solo puede contener letras, números y raya al piso";
+    else if (!/^\d+$/.test(normalizedCode)) {
+      newErrors.code = "El código debe ser solo números";
     }
 
     if (!form.elaboration_date)
@@ -145,6 +163,7 @@ export default function TroquelFormModal({
 
       const payload = {
         code: form.code.trim(),
+        suffix: form.suffix || null, // "" (Ninguno) → null
         description: form.description.trim() || null,
         elaboration_date: form.elaboration_date.toISOString(),
         size: form.size,
@@ -219,10 +238,12 @@ export default function TroquelFormModal({
                   <div className="flex flex-col gap-4 text-sm sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-xs uppercase tracking-wide text-slate-400">
-                        Código
+                        Línea
                       </p>
                       <p className="mt-1 font-medium text-slate-900">
-                        {form.code || "Sin código"}
+                        {serviceLines.find(
+                          (l) => String(l.id) === form.service_line_id,
+                        )?.name || "Sin línea"}
                       </p>
                     </div>
                     <div>
@@ -240,14 +261,17 @@ export default function TroquelFormModal({
                     </div>
                     <div>
                       <p className="text-xs uppercase tracking-wide text-slate-400">
-                        Línea
+                        Código
                       </p>
                       <p className="mt-1 font-medium text-slate-900">
-                        {serviceLines.find(
-                          (l) => String(l.id) === form.service_line_id,
-                        )?.name || "Sin línea"}
+                        {formatTroquelCode({
+                          code: form.code,
+                          size: form.size,
+                          suffix: form.suffix,
+                        }) || "Sin código"}
                       </p>
                     </div>
+
                     <div>
                       <p className="text-xs uppercase tracking-wide text-slate-400">
                         Fecha
@@ -346,7 +370,9 @@ export default function TroquelFormModal({
                         <SelectItem value="SMALL">Pequeño</SelectItem>
                         <SelectItem value="MEDIUM">Mediano</SelectItem>
                         <SelectItem value="LARGE">Grande</SelectItem>
-                        <SelectItem value="EXTRA_LARGE">Extra grande</SelectItem>
+                        <SelectItem value="EXTRA_LARGE">
+                          Extra grande
+                        </SelectItem>
                         <SelectItem value="EXTERNAL">Externo</SelectItem>
                       </SelectContent>
                     </Select>
@@ -355,32 +381,54 @@ export default function TroquelFormModal({
                     )}
                   </div>
 
-                  <div className="w-full min-w-0 flex-1 space-y-1">
+                  <div className="w-full shrink-0 space-y-1 sm:w-32 sm:flex-none">
                     <Label className="text-xs">Código del Troquel</Label>
                     <Input
                       name="code"
-                      placeholder="Ej: BOX_01"
+                      placeholder="Ej: 93"
+                      inputMode="numeric"
+                      maxLength={3}
                       value={form.code}
                       onChange={(e) => {
-                        const nextCode = sanitizeTroquelCodeInput(
-                          e.target.value,
-                        );
+                        const nextCode = sanitizeTroquelNumber(e.target.value);
                         setForm((prev) => ({ ...prev, code: nextCode }));
                         if (errors.code) {
                           setErrors((prev) => ({ ...prev, code: "" }));
                         }
                       }}
-                      onKeyDown={(event) => {
-                        if (event.key === " ") {
-                          event.preventDefault();
-                        }
-                      }}
-                      pattern={troquelCodeInputPattern}
+                      pattern="[0-9]*"
                       className="h-9 w-full text-sm"
                     />
                     {errors.code && (
                       <p className="text-xs text-red-500">{errors.code}</p>
                     )}
+                  </div>
+
+                  <div className="w-full shrink-0 space-y-1 sm:w-24 sm:flex-none">
+                    <Label className="text-xs">Sufijo</Label>
+                    <Select
+                      value={form.suffix || SUFFIX_NONE}
+                      onValueChange={(value) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          suffix: value === SUFFIX_NONE ? "" : value,
+                        }))
+                      }
+                    >
+                      <SelectTrigger className="h-9 text-sm w-full">
+                        <SelectValue placeholder="Ninguno">
+                          {form.suffix || "Ninguno"}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={SUFFIX_NONE}>Ninguno</SelectItem>
+                        {SUFFIX_OPTIONS.map((letter) => (
+                          <SelectItem key={letter} value={letter}>
+                            {letter}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div className="w-full min-w-0 flex-1 space-y-1">
@@ -393,9 +441,7 @@ export default function TroquelFormModal({
                         >
                           <span>
                             {form.elaboration_date
-                              ? format(form.elaboration_date, "PPP", {
-                                  locale: es,
-                                })
+                              ? formatShortDate(form.elaboration_date)
                               : "Selecciona fecha"}
                           </span>
                           <ChevronDown className="h-4 w-4 opacity-50" />

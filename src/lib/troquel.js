@@ -16,11 +16,18 @@ export const formatTroquelCode = (troquel) => {
   if (!rawCode) return "";
 
   const prefix = sizePrefixMap[troquel.size] || "";
+  const suffix = String(troquel.suffix ?? "")
+    .trim()
+    .toUpperCase();
 
-  if (!prefix) return rawCode;
-  if (rawCode.toUpperCase().startsWith(prefix)) return rawCode;
+  // Base = prefijo de tamaño + código (sin duplicar el prefijo si ya viniera).
+  const base =
+    prefix && !rawCode.toUpperCase().startsWith(prefix)
+      ? `${prefix}${rawCode}`
+      : rawCode;
 
-  return `${prefix}${rawCode}`;
+  // El sufijo (A/B/C/D) va al final: M + 93 + A = "M93A".
+  return suffix ? `${base}${suffix}` : base;
 };
 
 export const formatTroquelLabel = (
