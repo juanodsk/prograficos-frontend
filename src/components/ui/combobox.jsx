@@ -18,6 +18,9 @@ function Combobox({
   const [highlightedIndex, setHighlightedIndex] = React.useState(-1);
   const containerRef = React.useRef(null);
   const listRef = React.useRef(null);
+  // Solo auto-desplazamos la lista cuando el resaltado cambió por TECLADO.
+  // Con el mouse no, para evitar el bucle hover→scroll→hover (parpadeo).
+  const scrollOnHighlight = React.useRef(false);
 
   const filteredItems = React.useMemo(() => {
     if (!search) return items;
@@ -59,8 +62,10 @@ function Combobox({
 
   React.useEffect(() => {
     if (highlightedIndex < 0 || !listRef.current) return;
+    if (!scrollOnHighlight.current) return; // ignora cambios por hover del mouse
     const options = listRef.current.querySelectorAll('[role="option"]');
     options[highlightedIndex]?.scrollIntoView({ block: "nearest" });
+    scrollOnHighlight.current = false;
   }, [highlightedIndex]);
 
   const selectItem = React.useCallback(
@@ -96,10 +101,12 @@ function Combobox({
       switch (e.key) {
         case "ArrowDown":
           e.preventDefault();
+          scrollOnHighlight.current = true;
           setHighlightedIndex((prev) => (prev + 1) % len);
           break;
         case "ArrowUp":
           e.preventDefault();
+          scrollOnHighlight.current = true;
           setHighlightedIndex((prev) => (prev - 1 + len) % len);
           break;
         case "Enter":
