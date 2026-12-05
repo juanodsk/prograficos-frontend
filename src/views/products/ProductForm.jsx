@@ -25,7 +25,21 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox";
-import { X, Loader2, Save } from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { cn } from "@/lib/utils";
+import { X, Loader2, Save, Check, ChevronsUpDown } from "lucide-react";
 
 const formatThirdLabel = (third) => {
   if (!third) return "Tercero sin asignar";
@@ -54,6 +68,7 @@ export default function ProductForm({
   const [fetching, setFetching] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [checkingCode, setCheckingCode] = useState(false);
+  const [troquelOpen, setTroquelOpen] = useState(false);
   const [errors, setErrors] = useState({});
   const [catalogs, setCatalogs] = useState({
     troqueles: [],
@@ -551,33 +566,99 @@ export default function ProductForm({
 
                   <div className="space-y-2">
                     <Label>Troquel</Label>
-                    <Combobox
-                      items={catalogs.troqueles}
-                      itemToStringValue={(troquel) => formatTroquelLabel(troquel)}
-                      value={selectedTroquel ?? null}
-                      onValueChange={(troquel) => {
-                        if (troquel) {
-                          setForm((prev) => ({ ...prev, troquel_id: String(troquel.id) }));
-                        } else {
-                          setForm((prev) => ({ ...prev, troquel_id: "" }));
-                        }
-                        if (errors.troquel_id) {
-                          setErrors((prev) => ({ ...prev, troquel_id: "" }));
-                        }
-                      }}
-                    >
-                      <ComboboxInput placeholder="Buscar troquel..." showClear />
-                      <ComboboxContent>
-                        <ComboboxEmpty>No se encontró ningún troquel.</ComboboxEmpty>
-                        <ComboboxList>
-                          {(troquel) => (
-                            <ComboboxItem key={troquel.id} value={formatTroquelLabel(troquel)}>
-                              {formatTroquelLabel(troquel)}
-                            </ComboboxItem>
-                          )}
-                        </ComboboxList>
-                      </ComboboxContent>
-                    </Combobox>
+                    <Popover open={troquelOpen} onOpenChange={setTroquelOpen}>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          role="combobox"
+                          aria-expanded={troquelOpen}
+                          className="sm:w-40 flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                        >
+                          <span
+                            className={cn(
+                              "truncate",
+                              !selectedTroquel && "text-muted-foreground",
+                            )}
+                          >
+                            {selectedTroquel
+                              ? formatTroquelLabel(selectedTroquel)
+                              : "Buscar..."}
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1">
+                            {selectedTroquel && (
+                              <span
+                                role="button"
+                                tabIndex={-1}
+                                aria-label="Quitar troquel"
+                                className="flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    troquel_id: "",
+                                  }));
+                                }}
+                              >
+                                <X className="size-3.5" />
+                              </span>
+                            )}
+                            <ChevronsUpDown className="size-4 opacity-50" />
+                          </span>
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="start"
+                        className="w-[var(--radix-popover-trigger-width)] p-0"
+                      >
+                        <Command
+                          filter={(value, search) =>
+                            value.toLowerCase().includes(search.toLowerCase())
+                              ? 1
+                              : 0
+                          }
+                        >
+                          <CommandInput placeholder="Buscar troquel..." />
+                          <CommandList>
+                            <CommandEmpty>
+                              No se encontró ningún troquel.
+                            </CommandEmpty>
+                            <CommandGroup>
+                              {catalogs.troqueles.map((troquel) => (
+                                <CommandItem
+                                  key={troquel.id}
+                                  value={formatTroquelLabel(troquel)}
+                                  onSelect={() => {
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      troquel_id: String(troquel.id),
+                                    }));
+                                    if (errors.troquel_id) {
+                                      setErrors((prev) => ({
+                                        ...prev,
+                                        troquel_id: "",
+                                      }));
+                                    }
+                                    setTroquelOpen(false);
+                                  }}
+                                >
+                                  <Check
+                                    className={cn(
+                                      "size-4",
+                                      selectedTroquel?.id === troquel.id
+                                        ? "opacity-100"
+                                        : "opacity-0",
+                                    )}
+                                  />
+                                  {formatTroquelLabel(troquel)}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
                     {errors.troquel_id && (
                       <p className="text-xs text-red-500">
                         {errors.troquel_id}
