@@ -40,6 +40,7 @@ const DataTable = ({
   onPageSizeChange,
   itemLabel = "registros",
   showExport = true,
+  showSearch = true,
   searchPlaceholder = "Buscar...",
   searchContainerClassName = "max-w-sm",
   searchInputClassName = "",
@@ -214,44 +215,48 @@ const DataTable = ({
 
   return (
     <div className="space-y-4">
-      <div className={`flex items-center justify-between flex-wrap gap-3 ${toolbarClassName}`}>
-        <div className="flex flex-1 flex-wrap items-center gap-3">
-          <div className={`relative w-full ${searchContainerClassName}`}>
-            <Search
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-            />
+      {(showSearch || showExport || toolbarExtra) && (
+        <div className={`flex items-center justify-between flex-wrap gap-3 ${toolbarClassName}`}>
+          <div className="flex flex-1 flex-wrap items-center gap-3">
+            {showSearch && (
+              <div className={`relative w-full ${searchContainerClassName}`}>
+                <Search
+                  size={16}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                />
 
-            <Input
-              placeholder={searchPlaceholder}
-              className={`pl-9 ${searchInputClassName}`}
-              value={serverSide ? searchValue : search}
-              onChange={(e) => {
-                if (serverSide) {
-                  onSearchChange?.(e.target.value);
-                  return;
-                }
+                <Input
+                  placeholder={searchPlaceholder}
+                  className={`pl-9 ${searchInputClassName}`}
+                  value={serverSide ? searchValue : search}
+                  onChange={(e) => {
+                    if (serverSide) {
+                      onSearchChange?.(e.target.value);
+                      return;
+                    }
 
-                setSearch(e.target.value);
-                setClientPage(1);
-              }}
-            />
+                    setSearch(e.target.value);
+                    setClientPage(1);
+                  }}
+                />
+              </div>
+            )}
+
+            {toolbarExtra}
           </div>
 
-          {toolbarExtra}
+          {showExport && (
+            <Button
+              variant="outline"
+              onClick={exportCSV}
+              className="cursor-pointer"
+            >
+              <Download size={16} className="mr-2" />
+              Exportar
+            </Button>
+          )}
         </div>
-
-        {showExport && (
-          <Button
-            variant="outline"
-            onClick={exportCSV}
-            className="cursor-pointer"
-          >
-            <Download size={16} className="mr-2" />
-            Exportar
-          </Button>
-        )}
-      </div>
+      )}
 
       <div className="border rounded-md">
         <Table>

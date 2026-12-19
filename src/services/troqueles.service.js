@@ -37,6 +37,12 @@ const troquelesService = {
     const { data } = await api.delete(`/troqueles/${id}/images/${imageId}`);
     return data;
   },
+
+  // Productos asociados a un troquel (informativo; se consulta al abrir el modal).
+  getProducts: async (id) => {
+    const { data } = await api.get(`/troqueles/${id}/products`);
+    return data;
+  },
 };
 
 export default troquelesService;

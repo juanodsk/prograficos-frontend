@@ -5,6 +5,7 @@ import serviceLinesService from "../../services/service_lines.service";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import TroquelForm from "../troqueles/TroquelForm";
 import TroquelImagesViewer from "./TroquelImagesViewer";
+import TroquelProductsModal from "./TroquelProductsModal";
 import TroquelView from "./TroquelView";
 import DataTable from "../../components/data-table/DataTable";
 import { useAuthStore } from "../../store/authStore";
@@ -106,6 +107,11 @@ const Troqueles = () => {
     troquelId: null,
   });
   const [imagesViewer, setImagesViewer] = useState({
+    open: false,
+    troquelId: null,
+    code: "",
+  });
+  const [productsModal, setProductsModal] = useState({
     open: false,
     troquelId: null,
     code: "",
@@ -230,6 +236,15 @@ const Troqueles = () => {
     });
   };
 
+  // ───────────── VER PRODUCTOS ASOCIADOS ─────────────
+  const handleViewProducts = (troquel) => {
+    setProductsModal({
+      open: true,
+      troquelId: troquel.id,
+      code: formatTroquelCode(troquel) || "Troquel",
+    });
+  };
+
   // ───────────── COLUMNAS ─────────────
   const columns = [
     { key: "id", label: "ID" },
@@ -310,6 +325,29 @@ const Troqueles = () => {
           {row.is_active ? "Activo" : "Inactivo"}
         </span>
       ),
+    },
+    {
+      key: "total_products",
+      label: "Productos Asociados",
+      render: (row) => {
+        const count = row.total_products ?? 0;
+        return (
+          <div className="flex justify-center">
+            {count > 0 ? (
+              <button
+                type="button"
+                onClick={() => handleViewProducts(row)}
+                className="cursor-pointer font-semibold text-[#13529a] underline-offset-2 hover:underline"
+                title="Ver productos asociados"
+              >
+                {count}
+              </button>
+            ) : (
+              <span className="text-gray-400">0</span>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -504,6 +542,15 @@ const Troqueles = () => {
         title={`Imágenes · ${imagesViewer.code}`}
         onClose={() =>
           setImagesViewer({ open: false, troquelId: null, code: "" })
+        }
+      />
+
+      <TroquelProductsModal
+        open={productsModal.open}
+        troquelId={productsModal.troquelId}
+        code={productsModal.code}
+        onClose={() =>
+          setProductsModal({ open: false, troquelId: null, code: "" })
         }
       />
 
