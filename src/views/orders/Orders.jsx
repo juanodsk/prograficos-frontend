@@ -2,7 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuthStore } from "../../store/authStore";
+import { usePeriodStore } from "../../store/periodStore";
 import { hasPermission } from "@/lib/permissions";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import ServerPagination from "../../components/common/ServerPagination";
 import RemisionModal from "./RemisionModal";
@@ -139,6 +147,21 @@ const Orders = () => {
   // Terminar una orden requiere el permiso dedicado orders:finish.
   const canFinishOrder = hasPermission(currentUser, "orders:finish");
 
+  // Vigencia (año por fecha de creación de la orden). Se persiste en la sesión.
+  // Solo quien tiene orders:change-period puede moverse entre años; el resto
+  // queda fijo al año actual (el backend también lo fuerza).
+  const canChangePeriod = hasPermission(currentUser, "orders:change-period");
+  const storedYear = usePeriodStore((state) => state.year);
+  const setStoredYear = usePeriodStore((state) => state.setYear);
+  const currentYear = new Date().getFullYear();
+  const effectiveYear = canChangePeriod ? storedYear : currentYear;
+  // Años disponibles: del actual hacia atrás hasta el inicio del sistema (2026).
+  const PERIOD_START_YEAR = 2026;
+  const yearOptions = [];
+  for (let y = Math.max(currentYear, PERIOD_START_YEAR); y >= PERIOD_START_YEAR; y -= 1) {
+    yearOptions.push(y);
+  }
+
   // Orden cuya remisión se está previsualizando (modal de impresión).
   const [remisionOrderId, setRemisionOrderId] = useState(null);
   // Modal de impresión masiva (varias órdenes de un cliente).
@@ -172,6 +195,8 @@ const Orders = () => {
           page,
           pageSize: pageSizeValue,
           search: searchValue || undefined,
+          // Vigencia: filtra ambos tabs por año de creación de la orden.
+          year: effectiveYear,
           // El ordenamiento por columnas aplica solo al tab de Terminadas.
           ...(tab === "finished"
             ? { sortBy: sort.sortBy, sortDirection: sort.sortDirection }
@@ -195,7 +220,7 @@ const Orders = () => {
         setLoading(false);
       }
     },
-    [activeTab, debouncedSearch, pageByTab, pageSize, sort],
+    [activeTab, debouncedSearch, pageByTab, pageSize, sort, effectiveYear],
   );
 
   useEffect(() => {
@@ -480,6 +505,37 @@ const Orders = () => {
                   <Rows3 size={16} />
                 </button>
               </div>
+
+              {canChangePeriod ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-gray-500">Vigencia</span>
+                  <Select
+                    value={String(effectiveYear)}
+                    onValueChange={(value) => {
+                      setStoredYear(Number(value));
+                      setPageByTab({ active: 1, finished: 1 });
+                    }}
+                  >
+                    <SelectTrigger className="w-28">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {yearOptions.map((y) => (
+                        <SelectItem key={y} value={String(y)}>
+                          {y}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-600">
+                  Vigencia{" "}
+                  <span className="font-semibold text-[#13529a]">
+                    {currentYear}
+                  </span>
+                </span>
+              )}
 
               <div className="relative max-w-md">
                 <Search
