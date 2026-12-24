@@ -13,12 +13,24 @@ import {
   Ruler,
   Mail,
   Hash,
-  DollarSign,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatTroquelLabel } from "@/lib/troquel";
 import { formatCOP } from "@/lib/currency";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import TroquelImagesViewer from "../troqueles/TroquelImagesViewer";
+
+const quantityFormatter = new Intl.NumberFormat("es-CO", {
+  maximumFractionDigits: 0,
+});
 
 const formatThirdLabel = (third) => {
   if (!third) return "Tercero sin asignar";
@@ -88,6 +100,12 @@ const ProductView = ({ isOpen, onClose, productId }) => {
 
   if (!isOpen) return null;
 
+  // Escalones de precio de menor a mayor cantidad (el backend ya los envía así;
+  // se ordena igual aquí para no depender de ello).
+  const sortedPrices = [...(product?.prices ?? [])].sort(
+    (a, b) => Number(a.quantity) - Number(b.quantity),
+  );
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
@@ -121,174 +139,218 @@ const ProductView = ({ isOpen, onClose, productId }) => {
               <Loader2 className="animate-spin text-[#13529a]" size={32} />
             </div>
           ) : product ? (
-            <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-              <aside className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-                <div className="flex flex-col items-center space-y-2 text-center">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#13529a]/10">
-                    <Package size={26} className="text-[#13529a]" />
-                  </div>
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    {product.name || formatThirdLabel(product.third)}
-                  </h3>
-                  <p className="text-sm text-gray-500">
-                    {formatTroquelLabel(product.troquel)}
-                  </p>
-                </div>
-
-                <div className="mt-5 space-y-3 border-t border-slate-200 pt-4">
-                  <div>
-                    <p className="text-xs uppercase tracking-wide text-slate-400">
-                      Cliente
-                    </p>
-                    <p className="mt-1 font-medium text-slate-900">
-                      {formatThirdLabel(product.third)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs uppercase tracking-wide text-slate-400">
-                      Tamaño
-                    </p>
-                    <span
-                      className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${
-                        sizeConfig[product.troquel?.size]?.className ||
-                        "bg-gray-100 text-gray-800"
-                      }`}
-                    >
-                      {formatTroquelSize(product.troquel?.size)}
-                    </span>
-                  </div>
-                  <div>
-                    <p className="text-xs uppercase tracking-wide text-slate-400">
-                      ESTADO
-                    </p>
-                    <span
-                      className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-medium ${
-                        product.is_active
-                          ? "bg-green-100 text-green-700"
-                          : "bg-red-100 text-red-600"
-                      }`}
-                    >
-                      {product.is_active ? "Activo" : "Inactivo"}
-                    </span>
-                  </div>
-                </div>
-              </aside>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
-                  <Package size={16} className="shrink-0 text-[#13529a]" />
-                  <div>
-                    <p className="text-xs text-gray-500">Nombre del producto</p>
-                    <p className="text-sm font-medium text-gray-900">
-                      {product.name || "Sin nombre"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
-                  <Building2 size={16} className="shrink-0 text-[#13529a]" />
-                  <div>
-                    <p className="text-xs text-gray-500">Cliente</p>
-                    <p className="text-sm font-medium text-gray-900">
-                      {formatThirdLabel(product.third)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
-                  <Scissors size={16} className="shrink-0 text-[#13529a]" />
-                  <div>
-                    <p className="text-xs text-gray-500">Troquel</p>
-                    <p className="text-sm font-medium text-gray-900">
+            <>
+              <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+                <aside className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                  <div className="flex flex-col items-center space-y-2 text-center">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#13529a]/10">
+                      <Package size={26} className="text-[#13529a]" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-gray-900">
+                      {product.name || formatThirdLabel(product.third)}
+                    </h3>
+                    <p className="text-sm text-gray-500">
                       {formatTroquelLabel(product.troquel)}
                     </p>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
-                  <Ruler size={16} className="shrink-0 text-[#13529a]" />
-                  <div>
-                    <p className="text-xs text-gray-500">Tamaño del troquel</p>
-                    <span
-                      className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${
-                        sizeConfig[product.troquel?.size]?.className ||
-                        "bg-gray-100 text-gray-800"
-                      }`}
-                    >
-                      {formatTroquelSize(product.troquel?.size)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
-                  <Images size={16} className="shrink-0 text-[#13529a]" />
-                  <div className="flex-1">
-                    <p className="text-xs text-gray-500">
-                      Imágenes del troquel
-                    </p>
-                    {product.troquel?.id ? (
-                      <button
-                        type="button"
-                        onClick={() => setImagesViewerOpen(true)}
-                        className="cursor-pointer text-sm font-medium text-[#13529a] hover:underline"
-                      >
-                        Ver imágenes
-                      </button>
-                    ) : (
-                      <p className="text-sm font-medium text-gray-400">
-                        Sin troquel
+                  <div className="mt-5 space-y-3 border-t border-slate-200 pt-4">
+                    <div>
+                      <p className="text-xs uppercase tracking-wide text-slate-400">
+                        Cliente
                       </p>
+                      <p className="mt-1 font-medium text-slate-900">
+                        {formatThirdLabel(product.third)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs uppercase tracking-wide text-slate-400">
+                        Tamaño
+                      </p>
+                      <span
+                        className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${
+                          sizeConfig[product.troquel?.size]?.className ||
+                          "bg-gray-100 text-gray-800"
+                        }`}
+                      >
+                        {formatTroquelSize(product.troquel?.size)}
+                      </span>
+                    </div>
+                    <div>
+                      <p className="text-xs uppercase tracking-wide text-slate-400">
+                        ESTADO
+                      </p>
+                      <span
+                        className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-medium ${
+                          product.is_active
+                            ? "bg-green-100 text-green-700"
+                            : "bg-red-100 text-red-600"
+                        }`}
+                      >
+                        {product.is_active ? "Activo" : "Inactivo"}
+                      </span>
+                    </div>
+                  </div>
+                </aside>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
+                    <Package size={16} className="shrink-0 text-[#13529a]" />
+                    <div>
+                      <p className="text-xs text-gray-500">
+                        Nombre del producto
+                      </p>
+                      <p className="text-sm font-medium text-gray-900">
+                        {product.name || "Sin nombre"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
+                    <Building2 size={16} className="shrink-0 text-[#13529a]" />
+                    <div>
+                      <p className="text-xs text-gray-500">Cliente</p>
+                      <p className="text-sm font-medium text-gray-900">
+                        {formatThirdLabel(product.third)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
+                    <Scissors size={16} className="shrink-0 text-[#13529a]" />
+                    <div>
+                      <p className="text-xs text-gray-500">Troquel</p>
+                      <p className="text-sm font-medium text-gray-900">
+                        {formatTroquelLabel(product.troquel)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
+                    <Ruler size={16} className="shrink-0 text-[#13529a]" />
+                    <div>
+                      <p className="text-xs text-gray-500">
+                        Tamaño del troquel
+                      </p>
+                      <span
+                        className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${
+                          sizeConfig[product.troquel?.size]?.className ||
+                          "bg-gray-100 text-gray-800"
+                        }`}
+                      >
+                        {formatTroquelSize(product.troquel?.size)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
+                    <Images size={16} className="shrink-0 text-[#13529a]" />
+                    <div className="flex-1">
+                      <p className="text-xs text-gray-500">
+                        Imágenes del troquel
+                      </p>
+                      {product.troquel?.id ? (
+                        <button
+                          type="button"
+                          onClick={() => setImagesViewerOpen(true)}
+                          className="cursor-pointer text-sm font-medium text-[#13529a] hover:underline"
+                        >
+                          Ver imágenes
+                        </button>
+                      ) : (
+                        <p className="text-sm font-medium text-gray-400">
+                          Sin troquel
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
+                    <CalendarDays
+                      size={16}
+                      className="shrink-0 text-[#13529a]"
+                    />
+                    <div>
+                      <p className="text-xs text-gray-500">
+                        Fecha de elaboración
+                      </p>
+                      <p className="text-sm font-medium text-gray-900">
+                        {product.troquel?.elaboration_date
+                          ? new Date(
+                              product.troquel.elaboration_date,
+                            ).toLocaleDateString()
+                          : "Sin fecha"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
+                    <Hash size={16} className="shrink-0 text-[#13529a]" />
+                    <div>
+                      <p className="text-xs text-gray-500">Documento cliente</p>
+                      <p className="text-sm font-medium text-gray-900">
+                        {product.third?.document_number || "Sin documento"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
+                    <Mail size={16} className="shrink-0 text-[#13529a]" />
+                    <div>
+                      <p className="text-xs text-gray-500">Correo cliente</p>
+                      <p className="break-all text-sm font-medium text-gray-900">
+                        {product.third?.email || "Sin correo"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <hr className="col-span-full my-2 border-slate-200" />
+                  <section className="col-span-full">
+                    {sortedPrices.length === 0 ? (
+                      <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-gray-500">
+                        Este producto no tiene precios por cantidad.
+                      </p>
+                    ) : (
+                      <div className="overflow-hidden px-8">
+                        <Table>
+                          <TableCaption className="caption-top pt-3 uppercase mb-3 mt-0 text-center text-sm font-semibold text-gray-900">
+                            Precios por cantidad
+                          </TableCaption>
+                          <TableHeader>
+                            <TableRow className="bg-slate-50 hover:bg-slate-50">
+                              <TableHead className="w-16">Item</TableHead>
+                              <TableHead className="text-center">
+                                Cantidad
+                              </TableHead>
+                              <TableHead className="text-right">
+                                Precio unitario
+                              </TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {sortedPrices.map((price, index) => (
+                              <TableRow key={price.id ?? price.quantity}>
+                                <TableCell className="w-16 text-gray-500">
+                                  {index + 1}
+                                </TableCell>
+                                <TableCell className="font-medium text-center text-gray-900">
+                                  {quantityFormatter.format(
+                                    Number(price.quantity),
+                                  )}{" "}
+                                </TableCell>
+                                <TableCell className="text-right font-semibold text-[#13529a]">
+                                  {formatCOP(price.unit_price)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
                     )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
-                  <CalendarDays size={16} className="shrink-0 text-[#13529a]" />
-                  <div>
-                    <p className="text-xs text-gray-500">
-                      Fecha de elaboración
-                    </p>
-                    <p className="text-sm font-medium text-gray-900">
-                      {product.troquel?.elaboration_date
-                        ? new Date(
-                            product.troquel.elaboration_date,
-                          ).toLocaleDateString()
-                        : "Sin fecha"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
-                  <Hash size={16} className="shrink-0 text-[#13529a]" />
-                  <div>
-                    <p className="text-xs text-gray-500">Documento cliente</p>
-                    <p className="text-sm font-medium text-gray-900">
-                      {product.third?.document_number || "Sin documento"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
-                  <Mail size={16} className="shrink-0 text-[#13529a]" />
-                  <div>
-                    <p className="text-xs text-gray-500">Correo cliente</p>
-                    <p className="break-all text-sm font-medium text-gray-900">
-                      {product.third?.email || "Sin correo"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-gray-50">
-                  <DollarSign size={16} className="shrink-0 text-[#13529a]" />
-                  <div>
-                    <p className="text-xs text-gray-500">Precio de venta</p>
-                    <p className="text-sm font-medium text-gray-700">
-                      {formatCOP(product.sale_price)}
-                    </p>
-                  </div>
+                  </section>
                 </div>
               </div>
-            </div>
+            </>
           ) : (
             <p className="py-6 text-center text-gray-500">
               Producto no encontrado

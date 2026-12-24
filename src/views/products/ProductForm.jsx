@@ -38,8 +38,24 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { X, Loader2, Save, Check, ChevronsUpDown } from "lucide-react";
+import {
+  X,
+  Loader2,
+  Save,
+  Check,
+  ChevronsUpDown,
+  Plus,
+  Trash2,
+  Package,
+  DollarSign,
+} from "lucide-react";
 
 const formatThirdLabel = (third) => {
   if (!third) return "Tercero sin asignar";
@@ -53,6 +69,21 @@ const toPesoInput = (value) => {
   const n = Math.trunc(Number(value));
   return Number.isFinite(n) ? String(n) : "";
 };
+
+// ── Precios por cantidad (escalones) ──
+// Cada fila guarda solo dígitos; se muestran con separador de miles.
+const onlyDigits = (value) => String(value ?? "").replace(/\D/g, "");
+const formatMiles = (digits) =>
+  onlyDigits(digits).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+// `key` estable para React (las filas se agregan y quitan en cualquier orden).
+let priceRowSeq = 0;
+const newPriceRow = (quantity = "", unitPrice = "", focus = false) => ({
+  key: ++priceRowSeq,
+  quantity,
+  unit_price: unitPrice,
+  focus,
+});
 
 export default function ProductForm({
   isOpen,
@@ -69,6 +100,8 @@ export default function ProductForm({
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [checkingCode, setCheckingCode] = useState(false);
   const [troquelOpen, setTroquelOpen] = useState(false);
+  // Pestaña activa del formulario: "general" (datos básicos) o "prices".
+  const [activeTab, setActiveTab] = useState("general");
   const [errors, setErrors] = useState({});
   const [catalogs, setCatalogs] = useState({
     troqueles: [],
@@ -81,7 +114,7 @@ export default function ProductForm({
     service_line_id: "",
     troquel_id: "",
     third_id: "",
-    sale_price: "",
+    prices: [],
     is_active: true,
   });
 
@@ -109,10 +142,11 @@ export default function ProductForm({
       service_line_id: "",
       troquel_id: "",
       third_id: defaultThirdId ? String(defaultThirdId) : "",
-      sale_price: "",
+      prices: [],
       is_active: true,
     });
     setErrors({});
+    setActiveTab("general");
   };
 
   const loadCatalogs = async () => {
@@ -158,7 +192,9 @@ export default function ProductForm({
           : defaultThirdId
             ? String(defaultThirdId)
             : "",
-        sale_price: toPesoInput(product?.sale_price),
+        prices: (product?.prices || []).map((price) =>
+          newPriceRow(String(price.quantity), toPesoInput(price.unit_price)),
+        ),
         is_active: product?.is_active ?? true,
       });
     } catch {
@@ -257,8 +293,99 @@ export default function ProductForm({
       nextErrors.code = "El cliente no tiene prefijo para asignar un código";
     }
 
+    // Escalones: una fila totalmente vacía se ignora; las demás deben tener
+    // cantidad y precio válidos, y no repetir cantidad.
+    const priceErrors = {};
+    const seenQuantities = new Set();
+    for (const row of form.prices) {
+      const quantity = Number(onlyDigits(row.quantity));
+      const unitPrice = Number(onlyDigits(row.unit_price));
+
+      if (!quantity && !unitPrice) continue;
+
+      if (!quantity) {
+        priceErrors[row.key] = "Ingresa la cantidad";
+      } else if (!unitPrice) {
+        priceErrors[row.key] = "Ingresa el precio unitario";
+      } else if (seenQuantities.has(quantity)) {
+        priceErrors[row.key] = "Esa cantidad ya está en la lista";
+      } else {
+        seenQuantities.add(quantity);
+      }
+    }
+    if (Object.keys(priceErrors).length > 0) nextErrors.prices = priceErrors;
+
+    // Un producto ACTIVO necesita al menos un precio completo (lo exigen las
+    // remisiones). Si hay filas con error ya se avisa en ellas, sin duplicar.
+    const completePrices = form.prices.filter(
+      (row) =>
+        Number(onlyDigits(row.quantity)) > 0 &&
+        Number(onlyDigits(row.unit_price)) > 0,
+    ).length;
+    if (form.is_active && completePrices === 0 && !nextErrors.prices) {
+      nextErrors.prices_required =
+        "Agrega al menos un precio por cantidad para un producto activo";
+    }
+
+    // Lleva al usuario a la pestaña donde está el error (General tiene
+    // prioridad; solo va a Precios si ese es el único problema).
+    const errorKeys = Object.keys(nextErrors);
+    if (errorKeys.length > 0) {
+      setActiveTab(
+        errorKeys.every((key) => key === "prices" || key === "prices_required")
+          ? "prices"
+          : "general",
+      );
+    }
+
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
+  };
+
+  // ── Filas de precios por cantidad ──
+  // El aviso "falta al menos un precio" se quita en cuanto el usuario empieza a
+  // agregar o escribir uno.
+  const clearPricesRequired = () => {
+    if (errors.prices_required) {
+      setErrors((prev) => ({ ...prev, prices_required: undefined }));
+    }
+  };
+
+  const addPriceRow = () => {
+    clearPricesRequired();
+    setForm((prev) => ({
+      ...prev,
+      prices: [...prev.prices, newPriceRow("", "", true)],
+    }));
+  };
+
+  const updatePriceRow = (key, field, value) => {
+    clearPricesRequired();
+    setForm((prev) => ({
+      ...prev,
+      prices: prev.prices.map((row) =>
+        row.key === key ? { ...row, [field]: onlyDigits(value) } : row,
+      ),
+    }));
+    if (errors.prices?.[key]) {
+      setErrors((prev) => {
+        const { [key]: _removed, ...rest } = prev.prices;
+        return { ...prev, prices: Object.keys(rest).length ? rest : undefined };
+      });
+    }
+  };
+
+  const removePriceRow = (key) => {
+    setForm((prev) => ({
+      ...prev,
+      prices: prev.prices.filter((row) => row.key !== key),
+    }));
+    if (errors.prices?.[key]) {
+      setErrors((prev) => {
+        const { [key]: _removed, ...rest } = prev.prices;
+        return { ...prev, prices: Object.keys(rest).length ? rest : undefined };
+      });
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -275,7 +402,14 @@ export default function ProductForm({
         service_line_id: Number(form.service_line_id),
         troquel_id: Number(form.troquel_id),
         third_id: Number(form.third_id),
-        sale_price: form.sale_price === "" ? null : Number(form.sale_price),
+        // Solo filas completas (las vacías se descartan). En edición, [] borra
+        // todos los escalones y la lista reemplaza a los anteriores.
+        prices: form.prices
+          .filter((row) => row.quantity && row.unit_price)
+          .map((row) => ({
+            quantity: Number(row.quantity),
+            unit_price: Number(row.unit_price),
+          })),
         is_active: form.is_active,
       };
 
@@ -398,6 +532,22 @@ export default function ProductForm({
                   </div>
                 </aside>
 
+                <Tabs value={activeTab} onValueChange={setActiveTab}>
+                  <TabsList className="w-full">
+                    <TabsTrigger value="general">
+                      <Package />
+                      General
+                    </TabsTrigger>
+                    <TabsTrigger value="prices">
+                      <DollarSign />
+                      Precios
+                      {form.prices.filter((row) => row.quantity && row.unit_price)
+                        .length > 0 &&
+                        ` (${form.prices.filter((row) => row.quantity && row.unit_price).length})`}
+                    </TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value="general" className="pt-2">
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label>
@@ -665,27 +815,141 @@ export default function ProductForm({
                       </p>
                     )}
                   </div>
-
-                  <div className="space-y-2">
-                    <Label>Precio de venta (opcional)</Label>
-                    <div className="flex items-center">
-                      <span className="flex h-9 min-w-9 items-center justify-center rounded-l-md border border-r-0 border-slate-300 bg-slate-100 px-3 text-sm font-semibold text-slate-700">
-                        $
-                      </span>
-                      <Input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="Ej: 15000"
-                        value={form.sale_price}
-                        onChange={(e) => {
-                          const digits = e.target.value.replace(/\D/g, "");
-                          setForm((prev) => ({ ...prev, sale_price: digits }));
-                        }}
-                        className="h-9 rounded-l-none border-slate-300 text-sm"
-                      />
-                    </div>
-                  </div>
                 </div>
+                  </TabsContent>
+
+                  <TabsContent value="prices" className="pt-2">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label>
+                        Precios por cantidad{" "}
+                        {form.is_active && (
+                          <span className="text-red-500">*</span>
+                        )}
+                      </Label>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={addPriceRow}
+                        className="h-8 cursor-pointer gap-1 bg-[#13529a] text-xs text-white hover:bg-[#0f3f7a]"
+                      >
+                        <Plus size={14} /> Agregar precio
+                      </Button>
+                    </div>
+
+                    {form.prices.length === 0 ? (
+                      <p
+                        className={cn(
+                          "rounded-md border border-dashed px-3 py-3 text-center text-xs",
+                          form.is_active && errors.prices_required
+                            ? "border-red-400 text-red-600"
+                            : "border-slate-300 text-slate-500",
+                        )}
+                      >
+                        Sin precios. Agrega uno por cada cantidad (ej. 500, 1.000,
+                        2.000) con su precio unitario.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-[1fr_1fr_2.25rem] gap-2 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                          <span>Cantidad</span>
+                          <span>Precio unitario</span>
+                          <span />
+                        </div>
+
+                        {form.prices.map((row) => (
+                          <div key={row.key} className="space-y-1">
+                            <div className="grid grid-cols-[1fr_1fr_2.25rem] items-center gap-2">
+                              <div className="relative">
+                                <Input
+                                  type="text"
+                                  inputMode="numeric"
+                                  placeholder="Ej: 1.000"
+                                  aria-label="Cantidad"
+                                  autoFocus={row.focus}
+                                  value={formatMiles(row.quantity)}
+                                  onChange={(e) =>
+                                    updatePriceRow(
+                                      row.key,
+                                      "quantity",
+                                      e.target.value,
+                                    )
+                                  }
+                                  className={cn(
+                                    "h-9 pr-10 text-sm",
+                                    errors.prices?.[row.key] &&
+                                      "border-red-400",
+                                  )}
+                                />
+                                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">
+                                  und
+                                </span>
+                              </div>
+
+                              <div className="flex items-center">
+                                <span className="flex h-9 min-w-8 items-center justify-center rounded-l-md border border-r-0 border-slate-300 bg-slate-100 px-2 text-sm font-semibold text-slate-700">
+                                  $
+                                </span>
+                                <Input
+                                  type="text"
+                                  inputMode="numeric"
+                                  placeholder="Ej: 700"
+                                  aria-label="Precio unitario"
+                                  value={formatMiles(row.unit_price)}
+                                  onChange={(e) =>
+                                    updatePriceRow(
+                                      row.key,
+                                      "unit_price",
+                                      e.target.value,
+                                    )
+                                  }
+                                  className={cn(
+                                    "h-9 rounded-l-none border-slate-300 text-sm",
+                                    errors.prices?.[row.key] &&
+                                      "border-red-400",
+                                  )}
+                                />
+                              </div>
+
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Quitar precio"
+                                title="Quitar precio"
+                                onClick={() => removePriceRow(row.key)}
+                                className="size-9 cursor-pointer text-red-600 hover:bg-red-50 hover:text-red-700"
+                              >
+                                <Trash2 size={16} />
+                              </Button>
+                            </div>
+
+                            {errors.prices?.[row.key] && (
+                              <p className="text-xs text-red-500">
+                                {errors.prices[row.key]}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {form.is_active && errors.prices_required && (
+                      <p className="text-xs text-red-500">
+                        {errors.prices_required}
+                      </p>
+                    )}
+
+                    <p className="text-[11px] text-slate-500">
+                      Precio por unidad según la cantidad pedida. Si piden una
+                      cantidad intermedia, se aplica el margen inferior.
+                      {form.is_active
+                        ? " Un producto activo necesita al menos un precio."
+                        : " Un producto inactivo puede quedar sin precios."}
+                    </p>
+                  </div>
+                  </TabsContent>
+                </Tabs>
               </div>
 
               <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row">

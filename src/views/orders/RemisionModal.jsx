@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import { toast } from "sonner";
 import ordersService from "@/services/orders.service";
+import { resolveUnitPrice } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import {
   Loader2,
@@ -106,7 +107,11 @@ export default function RemisionModal({ open, onClose, orderId }) {
 
   const product = order?.product || null;
   const client = product?.third || null;
-  const price = product?.sale_price != null ? Number(product.sale_price) : null;
+  // El precio unitario sale del escalón que corresponde a la cantidad PEDIDA de la
+  // orden (total requerido), no a la entregada ni a la editable: el precio se
+  // pacta al crear la orden. Ver resolveUnitPrice para la regla de escalones.
+  const priceTier = resolveUnitPrice(product?.prices, order?.total_estimated);
+  const price = priceTier?.unit_price ?? null;
   const hasPrice = price != null && price > 0;
   // Unidades realmente entregadas (de la BD, solo referencia).
   const deliveredQty =
@@ -199,6 +204,17 @@ export default function RemisionModal({ open, onClose, orderId }) {
                   </span>
                   . Puedes ajustar la <strong>cantidad</strong> a facturar solo
                   para esta impresión; no modifica la orden original.
+                  <div className="mt-1">
+                    Precio unitario del margen de{" "}
+                    <span className="font-semibold text-slate-700">
+                      {nf.format(priceTier.quantity)} und
+                    </span>{" "}
+                    (pedido:{" "}
+                    <span className="font-semibold text-slate-700">
+                      {nf.format(order?.total_estimated ?? 0)}
+                    </span>
+                    ).
+                  </div>
                 </div>
               )}
 

@@ -20,7 +20,8 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatTroquelLabel } from "@/lib/troquel";
-import { formatCOP } from "@/lib/currency";
+import PriceTiers from "@/components/common/PriceTiers";
+import { pricesToExportText } from "@/lib/pricing";
 import {
   getDocumentTypeLabel,
   getPersonTypeLabel,
@@ -166,7 +167,7 @@ const ThirdView = ({ isOpen, onClose, thirdId }) => {
         troquel_size: product.troquel?.size || "",
         troquel_size_label: formatTroquelSize(product.troquel?.size),
         troquel_id: product.troquel?.id || null,
-        sale_price: product.sale_price,
+        prices: product.prices || [],
         is_active: product.is_active,
       })),
     [products],
@@ -192,11 +193,11 @@ const ThirdView = ({ isOpen, onClose, thirdId }) => {
       label: "Código de troquel",
     },
     {
-      key: "sale_price",
-      label: "Precio",
-      render: (row) => (
-        <span className="text-blue-900">{formatCOP(row.sale_price)}</span>
-      ),
+      key: "prices",
+      label: "Precios por cantidad",
+      sortable: false,
+      render: (row) => <PriceTiers prices={row.prices} />,
+      exportValue: (row) => pricesToExportText(row.prices),
     },
     {
       key: "troquel_images",

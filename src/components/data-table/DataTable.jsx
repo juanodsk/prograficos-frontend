@@ -198,8 +198,12 @@ const DataTable = ({
       : [];
     const headers = columns.map((c) => c.label).join(",");
 
+    // `exportValue(row)` (opcional por columna) da el texto a exportar cuando el
+    // valor de la celda no es un escalar (p. ej. una lista de precios).
     const rows = arr.map((row) =>
-      columns.map((c) => row[c.key] ?? "").join(","),
+      columns
+        .map((c) => (c.exportValue ? c.exportValue(row) : (row[c.key] ?? "")))
+        .join(","),
     );
 
     const csv = [headers, ...rows].join("\n");
