@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import { toast } from "sonner";
 import ordersService from "@/services/orders.service";
+import { resolveUnitPrice } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -176,7 +177,9 @@ export default function RemisionModalMassive({ open, onClose }) {
       const newLines = results.map((r) => {
         const o = r.data;
         const p = o?.product;
-        const price = p?.sale_price != null ? Number(p.sale_price) : null;
+        // Precio unitario = escalón que corresponde a la cantidad PEDIDA de cada
+        // orden (total requerido); cada orden puede caer en un escalón distinto.
+        const price = resolveUnitPrice(p?.prices, o?.total_estimated)?.unit_price ?? null;
         const delivered = o?.total_real_delivered ?? o?.total_delivered ?? 0;
         return {
           orderId: o.id,
